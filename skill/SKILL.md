@@ -65,7 +65,10 @@ for `invalid_arguments`, otherwise exit 1:
   importer found nothing readable.
 - `import_failed`: anything else, such as a corrupt zip.
 
-A failed import leaves any previous import in place. With `--verify`, when
+A failed import leaves any previous import in place. If the import finishes
+but cannot be moved to `--output`, for example because another program has a
+file open there on Windows, the message names the folder that holds the
+finished course. With `--verify`, when
 Studio cannot parse or export the result, `ok` is false and the exit status
 is 1. The importer still writes the course folder for inspection.
 

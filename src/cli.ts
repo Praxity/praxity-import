@@ -1,6 +1,7 @@
 #!/usr/bin/env node
+import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { rename, rm } from "node:fs/promises";
+import { rename, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { importPackage } from "./import.ts";
@@ -69,12 +70,30 @@ if (replacing) {
 	if (!existsSync(join(output, "import-report.json"))) fail(1, "output_exists", `${output} is not a previous import (no import-report.json); refusing to replace it`);
 }
 
-const staging = `${output}.importing-${process.pid}`;
+const run = randomUUID().slice(0, 8);
+const staging = `${output}.importing-${run}`;
+const previous = `${output}.previous-${run}`;
+
+async function putInPlace(): Promise<void> {
+	try {
+		if (replacing) await rename(output, previous);
+		else if (existsSync(output)) await rmdir(output);
+		await rename(staging, output);
+	} catch (e) {
+		if (existsSync(previous)) await rename(previous, output).catch(() => {});
+		const kept = existsSync(previous) ? ` The previous import is in ${previous}.` : replacing ? " The previous import is unchanged." : "";
+		throw new Error(`The import finished but could not be moved to ${output}: ${(e as Error).message}. It is complete in ${staging}.${kept}`);
+	}
+	await rm(previous, { recursive: true, force: true }).catch((e: Error) => {
+		process.stderr.write(`Warning: the previous import was replaced, but its old files could not be deleted from ${previous}: ${e.message}\n`);
+	});
+}
+
+let imported = false;
 try {
-	await rm(staging, { recursive: true, force: true });
 	const report = await importPackage(inputPath, staging, { verify: values.verify ?? false, convertMedia: values["convert-media"] ?? false });
-	await rm(output, { recursive: true, force: true });
-	await rename(staging, output);
+	imported = true;
+	await putInPlace();
 	const pages = report.lessons.reduce((n, l) => n + l.pages, 0);
 	const v = report.verification;
 	const ok = v ? v.parse.ok && (v.export?.ok ?? false) : true;
@@ -102,6 +121,6 @@ try {
 	for (const loss of report.losses) if (loss.source === "html:shallow") process.stderr.write(`Warning [${loss.source}]: ${loss.detail}\n`);
 	if (!ok) process.exitCode = 1;
 } catch (e) {
-	await rm(staging, { recursive: true, force: true }).catch(() => {});
+	if (!imported) await rm(staging, { recursive: true, force: true }).catch(() => {});
 	fail(1, e instanceof ImportError ? e.code : "import_failed", (e as Error).message);
 }
