@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { extractLectora } from "../src/extract/lectora.ts";
-import { importPackage } from "../src/import.ts";
+import { importPackage, type Report } from "../src/import.ts";
 import { walk } from "../src/write.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "praxity-import-lectora-"));
@@ -14,6 +14,12 @@ function files(dir: string, entries: Record<string, string>) {
 		mkdirSync(join(dir, rel, ".."), { recursive: true });
 		writeFileSync(join(dir, rel), content);
 	}
+}
+
+function assertStudioAccepts(report: Report) {
+	if (!process.env.PRAXITY_CLI) return;
+	assert.equal(report.verification?.parse.ok, true);
+	assert.equal(report.verification?.export?.ok, true);
 }
 
 type Obj = { html?: string; raw?: string; css?: string; cw?: string; data?: unknown };
@@ -429,10 +435,7 @@ test("Lectora follows outcome, group and show-event actions without duplicating 
 	const out = join(tmp(), "course");
 	const report = await importPackage(root, out, { verify: !!process.env.PRAXITY_CLI });
 	assert.match(readFileSync(join(out, report.lessons[0]!.file), "utf8"), /correct: Well done\./);
-	if (process.env.PRAXITY_CLI) {
-		assert.equal(report.verification?.parse.ok, true);
-		assert.equal(report.verification?.export?.ok, true);
-	}
+	assertStudioAccepts(report);
 });
 
 test("Lectora retains shared reveals, literal messages and FIB feedback, and refuses uncertain or cyclic chains", () => {
@@ -481,10 +484,7 @@ test("Lectora orders recorded ordinal response values, preserving labels and rej
 	files(root, { "trivantis.js": "", ...page("page1", spec) });
 	assert.deepEqual(extractLectora(root).lessons[0]!.pages[0]!.blocks, [{ kind: "order", prompt: "Put the steps in order.", items: ["Begin", "End & review"] }]);
 	const report = await importPackage(root, join(tmp(), "course"), { verify: !!process.env.PRAXITY_CLI });
-	if (process.env.PRAXITY_CLI) {
-		assert.equal(report.verification?.parse.ok, true);
-		assert.equal(report.verification?.export?.ok, true);
-	}
+	assertStudioAccepts(report);
 	for (const answer of ["a,a", "a,c", "a", "a,b,c"]) {
 		spec.objects.qu1!.cw = JSON.stringify({ arrAns: [answer] });
 		files(root, page("page1", spec));
@@ -551,10 +551,7 @@ test("Lectora imports exclusive button reveals as one practice choice using reco
 	const out = join(tmp(), "course");
 	const report = await importPackage(root, out, { verify: !!process.env.PRAXITY_CLI });
 	assert.doesNotMatch(readFileSync(join(out, report.lessons[0]!.file), "utf8"), /scored: true/);
-	if (process.env.PRAXITY_CLI) {
-		assert.equal(report.verification?.parse.ok, true);
-		assert.equal(report.verification?.export?.ok, true);
-	}
+	assertStudioAccepts(report);
 });
 
 test("Lectora keeps attached option text and supports three mutually hidden panels without inventing an answer key", async () => {
@@ -584,10 +581,7 @@ action2=function(){og20.hide();og60.hide();og30.show();};`;
 	assert.ok(blocks.every((b) => b.kind !== "paragraph" || !/Follow the river|Cross the bridge|route details/.test(b.text)));
 	assert.match(course.losses.find((l) => l.source === "lectora:branching-choice")!.detail, /no complete recorded answer key/);
 	const report = await importPackage(root, join(tmp(), "course"), { verify: !!process.env.PRAXITY_CLI });
-	if (process.env.PRAXITY_CLI) {
-		assert.equal(report.verification?.parse.ok, true);
-		assert.equal(report.verification?.export?.ok, true);
-	}
+	assertStudioAccepts(report);
 });
 
 test("Lectora leaves ambiguous, nonexclusive and unsafe button chains unchanged", () => {
@@ -672,10 +666,7 @@ test("Lectora maps chained panel reveals to an accordion in button and panel rea
 	assert.ok(course.sourceText.includes("Pack a compass."));
 	assert.deepEqual(extractLectora(root), course);
 	const report = await importPackage(root, join(tmp(), "course"), { verify: !!process.env.PRAXITY_CLI });
-	if (process.env.PRAXITY_CLI) {
-		assert.equal(report.verification?.parse.ok, true);
-		assert.equal(report.verification?.export?.ok, true);
-	}
+	assertStudioAccepts(report);
 });
 
 test("Lectora leaves single, shared, conditional and cyclic panel reveals unchanged", () => {
@@ -729,10 +720,7 @@ test("Lectora matches sequential shape/text badges to ordered paragraphs, includ
 		]);
 		assert.deepEqual(extractLectora(root), course);
 		const report = await importPackage(root, join(tmp(), "course"), { verify: !!process.env.PRAXITY_CLI });
-		if (process.env.PRAXITY_CLI) {
-			assert.equal(report.verification?.parse.ok, true);
-			assert.equal(report.verification?.export?.ok, true);
-		}
+		assertStudioAccepts(report);
 	}
 });
 

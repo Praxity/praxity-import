@@ -5,7 +5,7 @@ import { blocks as htmlBlocks, neutralize, parse, text, tidy } from "../html.ts"
 import type { DefaultTreeAdapterMap } from "parse5";
 import { type Blank, type Block, type Course, type Inline, type Item, type Lesson, type Loss, markScored, type Page, type Theme } from "../model.ts";
 import { find, kids, parseXml, textOf } from "../xml.ts";
-import { type Box, type HeroItem, slideLayout } from "./hero.ts";
+import { type Box, type HeroItem, slideLayout, validBox } from "./hero.ts";
 
 type J = Record<string, unknown>;
 const obj = (v: unknown): J => (v && typeof v === "object" && !Array.isArray(v) ? (v as J) : {});
@@ -359,8 +359,6 @@ function bounds(list: J[], x = 0, y = 0, sx = 1, sy = 1, out = new Map<J, { x: n
 	return out;
 }
 
-const validBox = (b: Box | undefined): b is Box => !!b && [b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0;
-
 function hotspot(it: J, base: J, prompt: Inline, correctIds: Set<string>, ctx: SlideCtx): Block | undefined {
 	const all = objects(arr(base.objects));
 	const boxes = bounds(arr(base.objects));
@@ -370,12 +368,11 @@ function hotspot(it: J, base: J, prompt: Inline, correctIds: Set<string>, ctx: S
 		const o = all.find((o) => str(o.id) === id);
 		return { c, o, box: o ? boxes.get(o) : undefined };
 	});
-	const valid = (b: ReturnType<typeof boxes.get>) => b && [b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0;
-	if (!regions.length || regions.some((r) => !valid(r.box)) || correctIds.has("choice_incorrect") || !regions.some((r) => correctIds.has(str(r.c.id)))) {
+	if (!regions.length || regions.some((r) => !validBox(r.box)) || correctIds.has("choice_incorrect") || !regions.some((r) => correctIds.has(str(r.c.id)))) {
 		ctx.lose("storyline:question/hotspot", "dropped", `interaction ${str(it.id)} has missing or unsupported region geometry or no explicit correct region`);
 		return;
 	}
-	const images = all.filter((o) => (str(o.accType) === "image" || str(o.kind) === "svgimage") && valid(boxes.get(o))).filter((o) => {
+	const images = all.filter((o) => (str(o.accType) === "image" || str(o.kind) === "svgimage") && validBox(boxes.get(o))).filter((o) => {
 		const b = boxes.get(o)!;
 		return regions.every(({ box: r }) => r!.x >= b.x && r!.y >= b.y && r!.x + r!.w <= b.x + b.w && r!.y + r!.h <= b.y + b.h);
 	}).sort((a, b) => boxes.get(a)!.w * boxes.get(a)!.h - boxes.get(b)!.w * boxes.get(b)!.h);

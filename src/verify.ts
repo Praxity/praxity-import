@@ -36,7 +36,6 @@ export function words(s: string): string[] {
 	return (
 		s
 			.normalize("NFKC")
-			.replace(/[​∗ˋ＿＃∣]/g, " ")
 			.toLowerCase()
 			.match(/[\p{L}\p{N}]+/gu) ?? []
 	);

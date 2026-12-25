@@ -3,7 +3,7 @@ import type { Block } from "../model.ts";
 export type Box = { x: number; y: number; w: number; h: number };
 export type HeroItem = { blocks: Block[]; box?: Box; order: number; fontSize?: number; color?: string; singleLine?: boolean };
 
-const valid = (b: Box | undefined): b is Box => !!b && [b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0;
+export const validBox = (b: Box | undefined): b is Box => !!b && [b.x, b.y, b.w, b.h].every(Number.isFinite) && b.w > 0 && b.h > 0;
 const area = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
 
 function overlay(color = ""): "dark" | "light" | undefined {
@@ -21,8 +21,8 @@ const copy = (item: HeroItem): string => item.blocks.length && item.blocks.every
 export function numberedList(blocks: Block[], items: HeroItem[]): void {
 	items = items.filter((item) => item.blocks.length && item.blocks.every((b) => blocks.includes(b) && b.kind === "paragraph"));
 	const badges = items.filter((item) => item.blocks.length === 1 && /^[1-9]\d*$/.test(copy(item))).sort((a, b) => Number(copy(a)) - Number(copy(b)));
-	if (badges.length < 2 || badges.some((item, i) => Number(copy(item)) !== i + 1 || !valid(item.box))) return;
-	const rows = items.filter((item) => !badges.includes(item) && valid(item.box)).flatMap((item) => {
+	if (badges.length < 2 || badges.some((item, i) => Number(copy(item)) !== i + 1 || !validBox(item.box))) return;
+	const rows = items.filter((item) => !badges.includes(item) && validBox(item.box)).flatMap((item) => {
 		const h = item.box!.h / item.blocks.length;
 		return item.blocks.map((block, i) => ({ item, block, y: item.box!.y + i * h, h }));
 	});
@@ -44,12 +44,12 @@ export function numberedList(blocks: Block[], items: HeroItem[]): void {
 
 export function promoteHero(blocks: Block[], items: HeroItem[], width: number, height: number): boolean {
 	const slide = { x: 0, y: 0, w: width, h: height };
-	if (!valid(slide)) return false;
+	if (!validBox(slide)) return false;
 	const emitted = new Set(blocks);
 	items = items.filter((item) => item.blocks.every((b) => emitted.has(b)));
 	for (const picture of items.filter((i) => i.blocks.length === 1 && i.blocks[0]?.kind === "image").sort((a, b) => a.order - b.order)) {
-		if (!valid(picture.box) || area(picture.box, slide) < width * height * 0.7) continue;
-		const texts = items.filter((t) => t.order > picture.order && valid(t.box) && area(picture.box!, t.box) > 0 && copy(t).trim())
+		if (!validBox(picture.box) || area(picture.box, slide) < width * height * 0.7) continue;
+		const texts = items.filter((t) => t.order > picture.order && validBox(t.box) && area(picture.box!, t.box) > 0 && copy(t).trim())
 			.sort((a, b) => (Number.isFinite(b.fontSize) ? b.fontSize! : 0) - (Number.isFinite(a.fontSize) ? a.fontSize! : 0));
 		const title = texts[0];
 		if (!title) continue;
@@ -83,10 +83,10 @@ export function slideLayout(blocks: Block[], items: HeroItem[], width: number, h
 	}
 	const used = new Set<HeroItem>();
 	for (const picture of items.filter((item) => item.blocks.length === 1 && item.blocks[0]?.kind === "image")) {
-		if (used.has(picture) || !valid(picture.box)) continue;
+		if (used.has(picture) || !validBox(picture.box)) continue;
 		const side = (item: HeroItem): number => {
 			const followingPicture = item.blocks.length === 1 && item.blocks[0]?.kind === "image" && items.indexOf(item) > items.indexOf(picture);
-			if (used.has(item) || (!words(item) && !followingPicture) || !valid(item.box)) return 0;
+			if (used.has(item) || (!words(item) && !followingPicture) || !validBox(item.box)) return 0;
 			const a = picture.box!, b = item.box;
 			const gap = Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
 			const overlap = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -124,7 +124,7 @@ export function slideLayout(blocks: Block[], items: HeroItem[], width: number, h
 }
 
 export function pictureLayout(blocks: Block[], items: HeroItem[], width: number): void {
-	const pictures = new Map(items.filter((item) => item.blocks.length === 1 && item.blocks[0]?.kind === "image" && blocks.includes(item.blocks[0]) && valid(item.box)).map((item) => [item.blocks[0]!, item]));
+	const pictures = new Map(items.filter((item) => item.blocks.length === 1 && item.blocks[0]?.kind === "image" && blocks.includes(item.blocks[0]) && validBox(item.box)).map((item) => [item.blocks[0]!, item]));
 	for (const [image, item] of pictures) {
 		if (image.kind !== "image" || !Number.isFinite(width) || width <= 0) continue;
 		const fraction = item.box!.w / width;

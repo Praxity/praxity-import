@@ -22,7 +22,6 @@ const S_IFLNK = 0xa000;
 
 export interface Input {
 	root: string;
-	wasZip: boolean;
 	cleanup: () => Promise<void>;
 }
 
@@ -161,7 +160,7 @@ export async function openInput(inputPath: string, limits: Limits = {}): Promise
 	const info = await stat(target);
 
 	if (info.isDirectory()) {
-		return { root: target, wasZip: false, cleanup: async () => {} };
+		return { root: target, cleanup: async () => {} };
 	}
 
 	const root = await mkdtemp(join(tmpdir(), "praxity-import-"));
@@ -173,7 +172,6 @@ export async function openInput(inputPath: string, limits: Limits = {}): Promise
 	}
 	return {
 		root,
-		wasZip: true,
 		cleanup: () => rm(root, { recursive: true, force: true }),
 	};
 }
