@@ -18,18 +18,18 @@ else if (cmd === "export") console.log(JSON.stringify({ ok: true, accessibility:
 	return file;
 }
 
-test("--verify refuses a Studio CLI older than 0.3.0, the first release that reads inline escapes and dropdown/word-bank blanks", async () => {
-	for (const version of ["0.1.8", "0.2.0"]) {
+test("--verify refuses every Studio CLI except 0.3, the only release that reads the grammar and escapes Import writes", async () => {
+	for (const version of ["0.1.8", "0.2.0", "0.4.0", "0.10.2", "1.0.0"]) {
 		process.env.PRAXITY_CLI = fakeStudio(version);
 		const result = await verify(mkdtempSync(join(tmpdir(), "praxity-import-course-")), []);
 		assert.equal(result.parse.ok, false, version);
-		assert.match(result.parse.error ?? "", new RegExp(`Studio CLI ${version.replaceAll(".", "\\.")} .*0\\.3\\.0 or later is required`), version);
+		assert.match(result.parse.error ?? "", new RegExp(`Studio CLI ${version.replaceAll(".", "\\.")} .*grammar 3.*Studio 0\\.3\\.0 is required`), version);
 		assert.equal(result.export, undefined, `${version} is not asked to export`);
 	}
 });
 
-test("--verify accepts Studio 0.3.0 and later", async () => {
-	for (const version of ["0.3.0", "0.10.2", "1.0.0"]) {
+test("--verify accepts Studio 0.3", async () => {
+	for (const version of ["0.3.0", "0.3.1"]) {
 		process.env.PRAXITY_CLI = fakeStudio(version);
 		const result = await verify(mkdtempSync(join(tmpdir(), "praxity-import-course-")), []);
 		assert.equal(result.parse.ok, true, version);

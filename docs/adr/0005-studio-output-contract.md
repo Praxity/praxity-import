@@ -55,8 +55,9 @@ container boundaries and score units must agree with that interpretation.
   independently of its success. Deriving it from emitted blocks would hide
   losses from coverage. `src/verify.ts` `coverage` excludes filename defaults
   that the writer also omits from learner text.
-- In `src/verify.ts`, `verify` requires Studio 0.3.0 or later: older releases
-  either lack inspect or show inline escapes and selection blanks literally.
+- In `src/verify.ts`, `verify` requires Studio 0.3: older releases
+  either lack inspect or show inline escapes and selection blanks literally,
+  and later releases refuse grammar 3.
   Export runs on a copy because it writes identity sidecars into its project.
   In `test/skill.test.ts`, the installation link remains pinned to Studio
   0.3.0 until a pilot requires a newer release (owner decision, 2026-10-19).
