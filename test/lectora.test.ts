@@ -871,3 +871,13 @@ test("Lectora never groups pictures belonging to separate revealed panels", () =
 	files(root, output);
 	assert.deepEqual(extractLectora(root).lessons[0]!.pages[0]!.blocks.map((b) => b.kind), ["image", "image"]);
 });
+
+test("Lectora reports an object whose recorded data cannot be read", () => {
+	const root = lectoraPackage();
+	const file = join(root, "device_Desktop/page1.js");
+	const js = readFileSync(file, "utf8");
+	const broken = js.replace(/^text11\.rcdData\.att_Desktop =\n\{\n\tinnerHtml:\t"/m, '$&\\u{}');
+	assert.notEqual(broken, js);
+	writeFileSync(file, broken);
+	assert.deepEqual(extractLectora(root).losses.filter((l) => l.source === "lectora:object").map((l) => [l.effect, l.detail]), [["dropped", "recorded data could not be read, so this content is missing: text11"]]);
+});

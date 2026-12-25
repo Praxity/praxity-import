@@ -114,16 +114,25 @@ export function text(html: string | undefined): string {
 	return walk(parse(html)).replace(/[\s ]+/g, " ").trim();
 }
 
+export const percentDecode = (value: string) =>
+	value.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+		try {
+			return decodeURIComponent(run);
+		} catch {
+			return run;
+		}
+	});
+
 export function resolveSrc(ctx: HtmlContext, src: string | undefined): Src | undefined {
 	if (!src || src.startsWith("data:")) return undefined;
 	if (/^https?:\/\//i.test(src)) return src;
 	if (src.startsWith("//")) return `https:${src}`;
-	const clean = decodeURIComponent(src.split(/[?#]/)[0] ?? "");
+	const clean = percentDecode(src.split(/[?#]/)[0] ?? "");
 	const joined = posix.normalize(posix.join(ctx.base, clean));
 	return joined.startsWith("..") ? undefined : joined;
 }
 
-const VIDEO_HOST = /(youtube\.com|youtu\.be|vimeo\.com|loom\.com|wistia\.)/i;
+export const isVideoPage = (url: string) => /^(?:https?:)?(?:\/\/)?(?:[^/?#@]*\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|loom\.com|wistia\.(?:com|net))(?=[:/?#]|$)/i.test(url);
 
 export function blocks(html: string | undefined, ctx: HtmlContext): Block[] {
 	if (!html) return [];
@@ -215,7 +224,7 @@ function element(el: Element, ctx: HtmlContext): Block[] {
 				return [];
 			}
 			const url = src.startsWith("//") ? `https:${src}` : src;
-			if (VIDEO_HOST.test(url)) return [{ kind: "video", src: url }];
+			if (isVideoPage(url)) return [{ kind: "video", src: url }];
 			const height = Number(attr(el, "height"));
 			return [{ kind: "embed", url, ...(height > 0 ? { height } : {}) }];
 		}

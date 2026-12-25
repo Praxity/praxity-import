@@ -13,9 +13,11 @@ container boundaries and score units must agree with that interpretation.
   `inline`/`neutralize`. Fill-blank sentence parts instead contain plain text;
   `src/prax.ts` owns their escaping. Blank answer lists distinguish open blanks,
   ordered dropdown choices and shared word banks with repeats/distractors.
-- In `src/prax.ts`, `one` keeps literal parameters on one line and substitutes
-  U+2223 for a bar followed by a parameter name. Literal fields do not decode
-  backslash escapes. `param` escapes that separator for inline fields;
+- In `src/prax.ts`, `literal` keeps literal parameters (`alt`, `backgroundAlt`,
+  `speaker`) on one line and substitutes U+2223 for a bar followed by a
+  parameter name. Literal fields do not decode backslash escapes. Page titles
+  and the course description have no parameters, so they keep the bar.
+  `param` escapes that separator for inline fields;
   `field` additionally escapes table, match and hotspot delimiters. `answer`
   escapes braces/bars and leading answer markers; `sentence` escapes braces
   and underscore runs so authored prose cannot create blanks.
@@ -53,8 +55,9 @@ container boundaries and score units must agree with that interpretation.
   independently of its success. Deriving it from emitted blocks would hide
   losses from coverage. `src/verify.ts` `coverage` excludes filename defaults
   that the writer also omits from learner text.
-- In `src/verify.ts`, `verify` requires Studio 0.3.0 or later: older releases
-  either lack inspect or show inline escapes and selection blanks literally.
+- In `src/verify.ts`, `verify` requires Studio 0.3: older releases
+  either lack inspect or show inline escapes and selection blanks literally,
+  and later releases refuse grammar 3.
   Export runs on a copy because it writes identity sidecars into its project.
   In `test/skill.test.ts`, the installation link remains pinned to Studio
   0.3.0 until a pilot requires a newer release (owner decision, 2026-10-19).

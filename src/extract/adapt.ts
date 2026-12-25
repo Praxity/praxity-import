@@ -1,7 +1,7 @@
 import { insidePackage } from "../input.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { blocks as htmlBlocks, inline, line, neutralize, text } from "../html.ts";
+import { blocks as htmlBlocks, inline, isVideoPage, line, neutralize, percentDecode, text } from "../html.ts";
 import type { Block, Course, Item, Lesson, Loss, Page, Theme } from "../model.ts";
 
 type J = Record<string, unknown>;
@@ -206,10 +206,10 @@ export function extractAdapt(root: string): Course {
 				if (/^(https?:)?\/\//.test(url)) {
 					const full = url.startsWith("//") ? `https:${url}` : url;
 					const inner = /[?&](?:oriurl|url|src)=(https?[^&]+)/.exec(full)?.[1];
-					const target = inner ? decodeURIComponent(inner) : full;
+					const target = inner ? percentDecode(inner) : full;
 					const local = str(obj(c._media).mp4);
 					if (local && existsSync(join(root, local))) return [...intro, { kind: "video", src: local }];
-					return [...intro, /youtube|youtu\.be|vimeo|loom|wistia/i.test(target) ? { kind: "video", src: target.split("&")[0] ?? target } : { kind: "embed", url: target }];
+					return [...intro, isVideoPage(target) ? { kind: "video", src: target.split("&")[0] ?? target } : { kind: "embed", url: target }];
 				}
 				lose("dropped", `unsupported component "${kind}"; its title and body text were kept`);
 				return intro;

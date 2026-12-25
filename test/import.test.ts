@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { blocks, inline } from "../src/html.ts";
+import { blocks, inline, isVideoPage } from "../src/html.ts";
 import { importPackage } from "../src/import.ts";
 import { extractRise } from "../src/extract/rise.ts";
 import { lesson } from "../src/prax.ts";
@@ -495,4 +495,65 @@ test("Rise quote variants retain speakers and styles, report avatars, and keep r
 	assert.match(prax, /> Recorded quotation\.\nspeaker: Example speaker\nstyle: none/);
 	assert.match(prax, /> Third quotation\.\nstyle: shaded/);
 	assert.match(readFileSync(join(out, "course.yaml"), "utf8"), /contentMaxWidth: 920\n  density: comfortable/);
+});
+
+test("file names and addresses with a percent sign that is not an escape are used as written", async () => {
+	const dir = tmp();
+	mkdirSync(join(dir, "img"));
+	writeFileSync(join(dir, "imsmanifest.xml"), `<manifest identifier="m"><organizations><organization><title>Percent</title><item identifierref="r"><title>Page</title></item></organization></organizations><resources><resource identifier="r" href="100%.html"/></resources></manifest>`);
+	writeFileSync(join(dir, "100%.html"), '<main><p>Text</p><img src="img/100%.png" alt="Full"><img src="img/50%25%20off.png" alt="Half"></main>');
+	writeFileSync(join(dir, "img/100%.png"), "full");
+	writeFileSync(join(dir, "img/50% off.png"), "half");
+	const out = join(tmp(), "course");
+	const report = await importPackage(dir, out);
+	assert.deepEqual(report.losses, []);
+	assert.equal(readFileSync(join(out, "assets/img/100-.png"), "utf8"), "full");
+	assert.equal(readFileSync(join(out, "assets/img/50-off.png"), "utf8"), "half");
+	assert.match(readFileSync(join(out, "01-percent.prax"), "utf8"), /\/assets\/img\/100-\.png\nalt: Full\n\n\/assets\/img\/50-off\.png\nalt: Half/);
+});
+
+test("Rise embeds keep an address with a percent sign that is not an escape", () => {
+	const dir = risePackage();
+	const course = { id: "c", title: "C", lessons: [{ id: "l", title: "L", type: "blocks", items: [{ type: "multimedia", family: "multimedia", variant: "embed", items: [{ media: { embed: { src: "https://cdn.example/frame?url=https%3A%2F%2Fsite.example%2F100%" } } }] }] }] };
+	writeFileSync(join(dir, "locales/und.js"), `window.__resolveJsonp("course:und", "${Buffer.from(JSON.stringify({ course })).toString("base64")}")`);
+	const embed = extractRise(dir, "").lessons[0]!.pages[0]!.blocks.find((b) => b.kind === "embed");
+	assert.equal(embed?.url, "https://site.example/100%");
+});
+
+test("asset names that differ only in case get separate files and matching references", async () => {
+	const bytes = new Map([["img/Image.png", Buffer.from("upper")], ["img/image.png", Buffer.from("lower")], ["Img/image-2.png", Buffer.from("folder")], ["IMG/IMAGE.PNG", Buffer.from("logo")]]);
+	const course = {
+		tool: "test", sourceId: "s", title: "T", losses: [], sourceText: [], embedded: bytes, theme: { logo: "IMG/IMAGE.PNG" },
+		lessons: [{ sourceId: "l", title: "L", pages: [{ blocks: ["img/Image.png", "img/image.png", "Img/image-2.png"].map((src) => ({ kind: "image" as const, src, alt: `${src} picture` })) }] }],
+	};
+	const { writeProject } = await import("../src/write.ts");
+	const out = join(tmp(), "course");
+	await writeProject(course, tmp(), out);
+	const prax = readFileSync(join(out, "01-l.prax"), "utf8");
+	const named = [...prax.matchAll(/^\/(assets\/\S+)\nalt: (\S+) picture$/gm)].map((m) => [m[2]!, m[1]!]);
+	named.push(["IMG/IMAGE.PNG", /logoUrl: \/(\S+)/.exec(readFileSync(join(out, "course.yaml"), "utf8"))![1]!]);
+	assert.equal(new Set(named.map(([, file]) => file!.toLowerCase())).size, 4);
+	for (const [src, file] of named) assert.equal(readFileSync(join(out, file!), "utf8"), bytes.get(src!)!.toString(), src);
+});
+
+test("only addresses on a video site become video blocks", () => {
+	for (const url of ["https://www.youtube.com/embed/abc", "https://www.youtube-nocookie.com/embed/abc", "https://youtu.be/abc", "//player.vimeo.com/video/1", "https://www.loom.com/embed/abc", "https://fast.wistia.net/embed/iframe/abc", "www.youtube.com/watch?v=abc"]) assert.equal(isVideoPage(url), true, url);
+	for (const url of ["https://www.bloomberg.com/news", "https://bloom.com/", "https://notyoutube.com/", "https://youtube.com.example/", "https://example.org/?next=youtube.com", "https://example.org/vimeo.com"]) assert.equal(isVideoPage(url), false, url);
+	const root = risePackage();
+	const course = { id: "c", title: "C", lessons: [{ id: "l", title: "L", type: "blocks", items: ["https://www.bloomberg.com/news", "https://youtu.be/abc"].map((src) => ({ type: "multimedia", family: "multimedia", variant: "embed", items: [{ media: { embed: { src } } }] })) }] };
+	writeFileSync(join(root, "locales/und.js"), `window.__resolveJsonp("course:und", "${Buffer.from(JSON.stringify({ course })).toString("base64")}")`);
+	assert.deepEqual(extractRise(root, "").lessons[0]!.pages[0]!.blocks.flatMap((b) => (b.kind === "heading" ? [] : [b.kind])), ["embed", "video"]);
+	assert.deepEqual(blocks('<iframe src="https://bloom.com/x"></iframe>', { base: "" }), [{ kind: "embed", url: "https://bloom.com/x" }]);
+});
+
+test("titles and headings keep the source's # and | characters", async () => {
+	assert.equal(praxOf([{ kind: "heading", level: 2, text: "#1 rule" }, { kind: "choice", prompt: "#2 | Topic: pick", multiple: false, options: [{ text: "A", correct: true }] }]), "## #1 rule\n\n### #2 \\| Topic: pick\nas: choice\n\n(x) A");
+	const page = (title: string) => ({ title, blocks: [{ kind: "paragraph" as const, text: "Text" }] });
+	const out = lesson({ sourceId: "l", title: "L", pages: [page("Part 1 | Topic: gloves"), page("Part 2 | Topic: boots")] }, "lesson-x", undefined, new Map());
+	assert.match(out, /^ {2}title: "Part 1 \| Topic: gloves"$/m);
+	assert.match(out, /^--- Part 2 \| Topic: boots$/m);
+	const { writeProject } = await import("../src/write.ts");
+	const project = join(tmp(), "course");
+	await writeProject({ tool: "test", sourceId: "s", title: "T", description: "Safety | Level: basic", losses: [], sourceText: [], lessons: [{ sourceId: "l", title: "L", pages: [page("P")] }] }, tmp(), project);
+	assert.match(readFileSync(join(project, "course.yaml"), "utf8"), /^description: "Safety \| Level: basic"$/m);
 });

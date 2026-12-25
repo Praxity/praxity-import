@@ -52,8 +52,8 @@ function assetName(src: string, taken: Set<string>): string {
 	const clean = posix.normalize(src).replace(/^assets\//, "").split("/").filter((seg) => seg && seg !== "." && seg !== "..").map((seg) => seg.replace(/[^A-Za-z0-9._-]+/g, "-"));
 	const base = `assets/${clean.join("/") || "file"}`;
 	let name = base;
-	for (let i = 2; taken.has(name); i++) name = base.replace(/(\.[^./]*)?$/, `-${i}$1`);
-	taken.add(name);
+	for (let i = 2; taken.has(name.toLowerCase()); i++) name = base.replace(/(\.[^./]*)?$/, `-${i}$1`);
+	taken.add(name.toLowerCase());
 	return name;
 }
 
@@ -210,7 +210,7 @@ export async function writeProject(course: Course, root: string, out: string, op
 	const logoSrc = course.theme?.logo;
 	if (logoSrc && isLocal(logoSrc)) {
 		if (insidePackage(root, logoSrc) || embeddedAsset(course, logoSrc) !== undefined) {
-			logo = assets.get(logoSrc) ?? assetName(logoSrc, new Set(assets.values()));
+			logo = assets.get(logoSrc) ?? assetName(logoSrc, new Set([...assets.values()].map((name) => name.toLowerCase())));
 			assets.set(logoSrc, logo);
 		} else course.losses.push({ at: "theme", source: `file:${logoSrc}`, effect: "dropped", detail: "logo file is missing from the package" });
 	}

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { percentDecode } from "./html.ts";
 import { find, kids, parseXml, textOf, type XmlElement } from "./xml.ts";
 
 export type ManifestItem = { id: string; title: string; href?: string; depth: number };
@@ -13,7 +14,7 @@ export type Manifest = {
 	masteryScore?: number;
 };
 
-const at = (base: string, href: string) => posix.normalize(posix.join(base, decodeURIComponent(href.split(/[?#]/)[0] ?? "")));
+const at = (base: string, href: string) => posix.normalize(posix.join(base, percentDecode(href.split(/[?#]/)[0] ?? "")));
 
 export function readManifest(root: string): Manifest | undefined {
 	const path = join(root, "imsmanifest.xml");
@@ -25,10 +26,7 @@ export function readManifest(root: string): Manifest | undefined {
 	const resources = new Map<string, XmlElement>();
 	for (const r of find(manifest, "resource")) if (r.attrs.identifier) resources.set(r.attrs.identifier, r);
 	const resourcesBase = find(manifest, "resources")[0]?.attrs["xml:base"] ?? "";
-	const hrefOf = (r: XmlElement | undefined) => {
-		const href = r?.attrs.href;
-		return href ? at(posix.join(base, resourcesBase, r.attrs["xml:base"] ?? ""), href) : undefined;
-	};
+	const pathOf = (r: XmlElement | undefined, href: string | undefined) => (r && href ? at(posix.join(base, resourcesBase, r.attrs["xml:base"] ?? ""), href) : undefined);
 
 	const orgs = find(manifest, "organizations")[0];
 	const org = (orgs && (kids(orgs, "organization").find((o) => o.attrs.identifier === orgs.attrs.default) ?? kids(orgs, "organization")[0])) || undefined;
@@ -36,14 +34,15 @@ export function readManifest(root: string): Manifest | undefined {
 	const walk = (el: XmlElement, depth: number) => {
 		for (const item of kids(el, "item")) {
 			if (item.attrs.isvisible === "false") continue;
-			const href = hrefOf(resources.get(item.attrs.identifierref ?? ""));
+			const resource = resources.get(item.attrs.identifierref ?? "");
+			const href = pathOf(resource, resource?.attrs.href);
 			items.push({ id: item.attrs.identifier ?? `item-${items.length + 1}`, title: textOf(kids(item, "title")[0]), ...(href ? { href } : {}), depth });
 			walk(item, depth + 1);
 		}
 	};
 	if (org) walk(org, 0);
 
-	const files = [...resources.values()].flatMap((r) => kids(r, "file").map((f) => f.attrs.href ?? "")).filter(Boolean);
+	const files = [...resources.values()].flatMap((r) => kids(r, "file").flatMap((f) => pathOf(r, f.attrs.href) ?? []));
 	const version = textOf(find(manifest, "schemaversion")[0]) || "unknown";
 	const title = textOf(org && kids(org, "title")[0]) || textOf(find(manifest, "title")[0]) || textOf(find(manifest, "langstring")[0]);
 	const mastery12 = Number(textOf(find(manifest, "masteryscore")[0]));

@@ -78,7 +78,7 @@ export type Verification = {
 export async function verify(project: string, sourceText: string[]): Promise<Verification> {
 	const version = (await studio(["--version"])).stdout.trim();
 	const [major = 0, minor = 0] = version.split(".").map(Number);
-	if (major === 0 && minor < 3) return { parse: { ok: false, error: `Studio CLI ${version || "(unknown version)"} cannot read inline escapes or dropdown and word-bank blanks; 0.3.0 or later is required. Set PRAXITY_CLI.` } };
+	if (major !== 0 || minor !== 3) return { parse: { ok: false, error: `Studio CLI ${version || "(unknown version)"} cannot read the grammar 3 lessons Import writes; Studio 0.3.0 is required. Set PRAXITY_CLI.` } };
 	const inspected = await studio(["inspect", project]);
 	let parsed: { ok?: boolean; studioVersion?: string; lessons?: Array<{ pages?: Array<{ blocks?: Array<{ type: string }> }> }>; error?: { message?: string } };
 	try {

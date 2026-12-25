@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { posix } from "node:path";
-import { blocks as htmlBlocks, line, text } from "../html.ts";
+import { blocks as htmlBlocks, line, percentDecode, text } from "../html.ts";
 import { insidePackage } from "../input.ts";
 import { readManifest } from "../manifest.ts";
 import { type Block, type Course, ImportError, type Lesson, type Loss, type Page } from "../model.ts";
@@ -12,7 +12,7 @@ export function liaSources(root: string): string[] {
 	return [...new Set(find(parseXml(readFileSync(file, "utf8")), "item").flatMap((item) => {
 		const path = item.attrs.parameters?.replace(/^\?/, "").split(/[?#]/)[0];
 		if (!path || !/\.md$/i.test(path)) return [];
-		try { return [decodeURIComponent(path)]; } catch { return []; }
+		return [percentDecode(path)];
 	}))];
 }
 

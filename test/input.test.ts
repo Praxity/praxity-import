@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
-import { type Limits, openInput, UnsafeArchiveError } from "../src/input.ts";
+import { insidePackage, type Limits, openInput, UnsafeArchiveError } from "../src/input.ts";
 
 type Entry = { name: string; data?: Buffer; method?: 0 | 8; uncompressedSize?: number; attributes?: number; crc?: number };
 
@@ -86,5 +86,10 @@ test("openInput refuses unsafe archives and extracts safe ones", async (t) => {
 	const input = await openInput(archive);
 	assert.equal(await readFile(join(input.root, "course/page.html"), "utf8"), "<h1>Safe course</h1>");
 	await input.cleanup();
+	const names = ["img/Image.png", "img/image.png", "Img/image.png", "IMG/only.png"];
+	await writeFile(archive, zip(names.map((name) => ({ name, data: Buffer.from(name) }))));
+	const cased = await openInput(archive);
+	for (const name of names) assert.equal(await readFile(insidePackage(cased.root, name)!, "utf8"), name, "names that differ only in case stay separate files");
+	await cased.cleanup();
 	await assert.rejects(stat(input.root), { code: "ENOENT" });
 });

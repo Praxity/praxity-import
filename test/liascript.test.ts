@@ -154,3 +154,12 @@ test("LiaScript code examples retain comments and scripts as literal source", (t
 	assert.doesNotMatch(course.sourceText.join(" "), /runtimeOnly|macroOnly/);
 	assert.equal(course.losses.filter((l) => l.source === "liascript:runtime").length, 2);
 });
+
+test("LiaScript opens a source file whose name has a percent sign that is not an escape", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "lia-percent-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	fixture(root, "# Heading\nText.", "100%.md");
+	writeFileSync(join(root, "100%.md"), "# Heading\nText.");
+	assert.equal(detect(root).tool, "liascript");
+	assert.equal(extractLiaScript(root).lessons.length, 1);
+});

@@ -3,11 +3,9 @@ import type { Blank, Block, Course, Inline, Lesson } from "./model.ts";
 
 const y = (value: string) => JSON.stringify(value);
 
-const one = (value: string) =>
-	value
-		.replace(/\s*\n\s*/g, " ")
-		.replace(/\|(?=\s*[A-Za-z][\w-]*:)/g, "\u2223")
-		.trim();
+const oneLine = (value: string) => value.replace(/\s*\n\s*/g, " ").trim();
+
+const literal = (value: string) => oneLine(value).replace(/\|(?=\s*[A-Za-z][\w-]*:)/g, "\u2223");
 
 const param = (value: Inline) =>
 	value
@@ -71,9 +69,7 @@ function question(q: Inline, as: string, level: number, extra: string[] = []): s
 }
 
 const escapeHeading = (t: string) =>
-	param(t)
-		.replace(/^(\*{1,3})([^*].*?)\1$/, "$2")
-		.replace(/^#+/, (m) => m.replace(/#/g, "＃")) || "Untitled";
+	param(t).replace(/^(\*{1,3})([^*].*?)\1$/, "$2") || "Untitled";
 
 function feedback(b: { correct?: Inline; incorrect?: Inline }): string[] {
 	return [...(b.correct ? [`correct: ${param(b.correct)}`] : []), ...(b.incorrect ? [`incorrect: ${param(b.incorrect)}`] : [])];
@@ -87,7 +83,7 @@ export function block(b: Block, ctx: Ctx): string {
 				`${"#".repeat(b.level)} ${escapeHeading(b.text)}`,
 				`background: ${media(b.background.src, ctx.assets)}`,
 				"width: full",
-				...(b.background.alt ? [`backgroundAlt: ${one(b.background.alt)}`] : []),
+				...(b.background.alt ? [`backgroundAlt: ${literal(b.background.alt)}`] : []),
 				...(b.background.overlay ? [`overlay: ${b.background.overlay}`] : []),
 				...(b.subtitle ? [`subtitle: ${param(b.subtitle)}`] : []),
 			].join("\n");
@@ -96,7 +92,7 @@ export function block(b: Block, ctx: Ctx): string {
 		case "list":
 			return b.items.map((t, i) => `${b.ordered ? `${i + 1}.` : "-"} ${param(t)}`).join("\n");
 		case "image":
-			return [media(b.src, ctx.assets), b.alt ? `alt: ${one(b.alt)}` : "decorative: true", ...(b.caption ? [`caption: ${param(b.caption)}`] : []), ...(b.layout === "full" ? ["width: full"] : b.layout ? [`size: ${b.layout}`] : []), ...(b.ratio ? [`ratio: ${b.ratio}`] : []), ...(b.fit ? [`fit: ${b.fit}`] : [])].join("\n");
+			return [media(b.src, ctx.assets), b.alt ? `alt: ${literal(b.alt)}` : "decorative: true", ...(b.caption ? [`caption: ${param(b.caption)}`] : []), ...(b.layout === "full" ? ["width: full"] : b.layout ? [`size: ${b.layout}`] : []), ...(b.ratio ? [`ratio: ${b.ratio}`] : []), ...(b.fit ? [`fit: ${b.fit}`] : [])].join("\n");
 		case "video":
 			return [media(b.src, ctx.assets), ...(b.title ? [`title: ${param(b.title)}`] : []), ...(b.caption ? [`caption: ${param(b.caption)}`] : []), ...(b.captions ? [`captions: ${media(b.captions, ctx.assets)}`] : [])].join("\n");
 		case "file":
@@ -106,7 +102,7 @@ export function block(b: Block, ctx: Ctx): string {
 		case "embed":
 			return [b.url, "as: embed", ...(b.height ? [`height: ${b.height}`] : [])].join("\n");
 		case "quote":
-			return [...b.text.split("\n").map((l) => `> ${l}`), ...(b.speaker ? [`speaker: ${one(b.speaker)}`] : []), ...(b.style ? [`style: ${b.style}`] : [])].join("\n");
+			return [...b.text.split("\n").map((l) => `> ${l}`), ...(b.speaker ? [`speaker: ${literal(b.speaker)}`] : []), ...(b.style ? [`style: ${b.style}`] : [])].join("\n");
 		case "note":
 			return [...b.text.split("\n").map((l) => `> ${l}`), "as: note", ...(b.title ? [`title: ${param(b.title)}`] : [])].join("\n");
 		case "table":
@@ -165,7 +161,7 @@ export function block(b: Block, ctx: Ctx): string {
 		case "hotspot": {
 			const pct = (n: number) => `${Math.round(Math.min(100, Math.max(0, n)) * 10) / 10}%`;
 			const spots = b.spots.map((sp, i) => `spot: ${field(sp.label, ";") || `Spot ${i + 1}`}; ${pct(sp.x)}; ${pct(sp.y)}${sp.correct ? "; correct" : ""}`);
-			return [...question(b.prompt, "hotspot", ctx.item, questionParams(b, ctx)), media(b.src, ctx.assets), `alt: ${one(b.alt)}`, ...spots].join("\n");
+			return [...question(b.prompt, "hotspot", ctx.item, questionParams(b, ctx)), media(b.src, ctx.assets), `alt: ${literal(b.alt)}`, ...spots].join("\n");
 		}
 		case "group": {
 			const members = b.blocks.map((m) => block(m, { ...ctx, item: Math.min(ctx.item + 1, 4), shuffle: b.shuffle ?? false, graded: true })).filter(Boolean);
@@ -195,12 +191,12 @@ function inner(blocks: Block[], ctx: Ctx): string {
 export function lesson(l: Lesson, id: string, lang: string | undefined, assets: AssetMap, deck = false): string {
 	const front = ["---", `id: ${id}`, `title: ${y(l.title)}`, ...(lang ? [`lang: ${lang}`] : [])];
 	const first = l.pages[0];
-	if (first?.title) front.push("firstPage:", `  title: ${y(one(first.title))}`);
+	if (first?.title) front.push("firstPage:", `  title: ${y(oneLine(first.title))}`);
 	front.push("---", "");
 	const body = l.pages.map((p, i) => {
 		const item = p.blocks.length && p.blocks.every((b) => b.kind === "group") ? 1 : pageItemLevel(p.blocks);
 		const blocks = p.blocks.map((b) => block(b, { assets, item, deck })).filter(Boolean).join("\n\n");
-		return i === 0 ? blocks : `--- ${one(p.title ?? "").replace(/^-+/, "")}`.trimEnd() + (blocks ? `\n\n${blocks}` : "");
+		return i === 0 ? blocks : `--- ${oneLine(p.title ?? "").replace(/^-+/, "")}`.trimEnd() + (blocks ? `\n\n${blocks}` : "");
 	});
 	return `${front.join("\n")}\n${body.join("\n\n")}\n`;
 }
@@ -214,7 +210,7 @@ export function courseYaml(c: Course, id: string, files: string[], design: strin
 	return [
 		`title: ${y(c.title)}`,
 		`id: ${id}`,
-		...(c.description ? [`description: ${y(one(c.description))}`] : []),
+		...(c.description ? [`description: ${y(oneLine(c.description))}`] : []),
 		...(c.locale ? [`locale: ${c.locale}`] : []),
 		...(c.theme?.format === "slides" ? ["moduleDeck: true"] : []),
 		"lessons:",

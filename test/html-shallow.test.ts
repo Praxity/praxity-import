@@ -45,3 +45,15 @@ test("eXeLearning static pages retain manifest navigation order and all article 
 	assert.equal(course.sourceText.length, 2);
 	assert.doesNotMatch(course.sourceText.join(" "), /Chrome/);
 });
+
+test("pages listed with escapes or an xml:base are matched to the pages already imported", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "html-manifest-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	mkdirSync(join(root, "content"));
+	writeFileSync(join(root, "imsmanifest.xml"), `<manifest identifier="m"><organizations><organization><title>Example</title><item identifierref="a"><title>First</title></item></organization></organizations><resources xml:base="content/"><resource identifier="a" href="my%20page.html"><file href="my%20page.html"/><file href="extra%20page.html"/></resource></resources></manifest>`);
+	writeFileSync(join(root, "content/my page.html"), "<main>First page</main>");
+	writeFileSync(join(root, "content/extra page.html"), "<main>Extra page</main>");
+	const course = extractHtml(root);
+	assert.deepEqual(course.sourceText, ["First page", "Extra page"]);
+	assert.deepEqual(course.losses.map((l) => l.source), ["html:unlinked-pages"]);
+});

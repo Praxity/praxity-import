@@ -1,7 +1,8 @@
-import { createWriteStream, lstatSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createWriteStream, existsSync, lstatSync, realpathSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, posix, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import yauzl from "yauzl";
 
@@ -49,6 +50,32 @@ function safeEntryPath(root: string, fileName: string): string {
 	return dest;
 }
 
+const aliasOf = (name: string) => `.case-${createHash("sha256").update(name).digest("hex").slice(0, 32)}`;
+
+function storedPath(root: string, rel: string): string {
+	let path = root;
+	for (const name of rel.split("/")) {
+		const alias = join(path, aliasOf(name));
+		path = existsSync(alias) ? alias : join(path, name);
+	}
+	return path;
+}
+
+function caseKeeper(root: string): (dest: string) => string {
+	if (!existsSync(join(dirname(root), basename(root).toUpperCase()))) return (dest) => dest;
+	const spellings = new Map<string, string>();
+	return (dest) => {
+		let path = root;
+		for (const name of relative(root, dest).split(sep)) {
+			const key = join(path, name.toLowerCase());
+			const first = spellings.get(key) ?? name;
+			spellings.set(key, first);
+			path = join(path, first === name ? name : aliasOf(name));
+		}
+		return path;
+	};
+}
+
 function isSymlink(entry: yauzl.Entry): boolean {
 	return ((entry.externalFileAttributes >>> 16) & S_IFMT) === S_IFLNK;
 }
@@ -63,6 +90,7 @@ async function extractZip(zipPath: string, root: string, limits: Limits = {}): P
 		);
 	});
 
+	const place = caseKeeper(root);
 	let entries = 0;
 	let totalBytes = 0;
 
@@ -84,7 +112,7 @@ async function extractZip(zipPath: string, root: string, limits: Limits = {}): P
 						throw new UnsafeArchiveError(`archive contains a symlink: ${entry.fileName}`);
 					}
 
-					const dest = safeEntryPath(root, entry.fileName);
+					const dest = place(safeEntryPath(root, entry.fileName));
 
 					if (entry.fileName.endsWith("/")) {
 						await mkdir(dest, { recursive: true });
@@ -154,7 +182,7 @@ export function insidePackage(root: string, rel: string): string | undefined {
 	const clean = posix.normalize(rel.split("\\").join("/"));
 	if (isAbsolute(clean) || /^[a-zA-Z]:/.test(clean) || clean === ".." || clean.startsWith("../")) return undefined;
 	try {
-		const path = join(root, clean);
+		const path = storedPath(root, clean);
 		const real = realpathSync(path);
 		return lstatSync(real).isFile() && real.startsWith(realpathSync(root) + sep) ? path : undefined;
 	} catch {

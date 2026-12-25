@@ -117,10 +117,10 @@ export function extractHtml(root: string): Course {
 		lessons.push({ sourceId: manifest?.identifier ?? "course", title: courseTitle, pages });
 	}
 
-	const orphans = (manifest?.files ?? []).filter((f) => isHtml(f) && !visited.has(posix.normalize(f)));
+	const orphans = (manifest?.files ?? []).filter((f) => isHtml(f) && !visited.has(f));
 	if (orphans.length) {
 		const pages: Page[] = [];
-		for (const f of orphans) crawl({ path: posix.normalize(f) }, pages);
+		for (const f of orphans) crawl({ path: f }, pages);
 		if (pages.length) {
 			losses.push({ at: "manifest", source: "html:unlinked-pages", effect: "approximated", detail: `${pages.length} page(s) listed in the manifest but not reachable from any launch page were appended in manifest order` });
 			lessons.push({ sourceId: "unlinked", title: "Additional pages", pages });
