@@ -1,7 +1,7 @@
 import { insidePackage } from "../input.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { blocks as htmlBlocks, inline, line, neutralize, text } from "../html.ts";
+import { blocks as htmlBlocks, inline, line, neutralize, percentDecode, text } from "../html.ts";
 import type { Block, Course, Item, Lesson, Loss, Page } from "../model.ts";
 import { walk } from "../write.ts";
 import { extractStoryline } from "./storyline.ts";
@@ -62,13 +62,7 @@ export function extractRise(root: string, dir: string): Course {
 			.map((k) => str(f[k]))
 			.filter((n) => n && !/^https?:/.test(n))
 			.flatMap((n) => [n, posix.basename(n)])
-			.flatMap((n) => {
-				try {
-					return [n, decodeURIComponent(n)];
-				} catch {
-					return [n];
-				}
-			});
+			.flatMap((n) => [n, percentDecode(n)]);
 		return names.map((n) => posix.join(assetDir, n)).find((p) => existsSync(join(root, p))) ?? (names[0] ? posix.join(assetDir, names[0]) : undefined);
 	};
 	const NAMES = ["crushedKey", "src", "url", "key", "filename", "originalUrl"];
@@ -81,7 +75,7 @@ export function extractRise(root: string, dir: string): Course {
 			let url = str(embed.originalUrl) || str(embed.url) || str(embed.src);
 			if (url.startsWith("//")) url = `https:${url}`;
 			const wrapped = /[?&]url=([^&]+)/.exec(url)?.[1];
-			const src = wrapped ? decodeURIComponent(wrapped) : url;
+			const src = wrapped ? percentDecode(wrapped) : url;
 			const title = str(embed.title);
 			return /youtube|youtu\.be|vimeo|loom|wistia/i.test(src) ? [{ kind: "video", src, ...(title ? { title } : {}), ...(cap ? { caption: cap } : {}) }] : [{ kind: "embed", url: src }];
 		}

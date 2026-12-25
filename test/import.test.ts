@@ -496,3 +496,26 @@ test("Rise quote variants retain speakers and styles, report avatars, and keep r
 	assert.match(prax, /> Third quotation\.\nstyle: shaded/);
 	assert.match(readFileSync(join(out, "course.yaml"), "utf8"), /contentMaxWidth: 920\n  density: comfortable/);
 });
+
+test("file names and addresses with a percent sign that is not an escape are used as written", async () => {
+	const dir = tmp();
+	mkdirSync(join(dir, "img"));
+	writeFileSync(join(dir, "imsmanifest.xml"), `<manifest identifier="m"><organizations><organization><title>Percent</title><item identifierref="r"><title>Page</title></item></organization></organizations><resources><resource identifier="r" href="100%.html"/></resources></manifest>`);
+	writeFileSync(join(dir, "100%.html"), '<main><p>Text</p><img src="img/100%.png" alt="Full"><img src="img/50%25%20off.png" alt="Half"></main>');
+	writeFileSync(join(dir, "img/100%.png"), "full");
+	writeFileSync(join(dir, "img/50% off.png"), "half");
+	const out = join(tmp(), "course");
+	const report = await importPackage(dir, out);
+	assert.deepEqual(report.losses, []);
+	assert.equal(readFileSync(join(out, "assets/img/100-.png"), "utf8"), "full");
+	assert.equal(readFileSync(join(out, "assets/img/50-off.png"), "utf8"), "half");
+	assert.match(readFileSync(join(out, "01-percent.prax"), "utf8"), /\/assets\/img\/100-\.png\nalt: Full\n\n\/assets\/img\/50-off\.png\nalt: Half/);
+});
+
+test("Rise embeds keep an address with a percent sign that is not an escape", () => {
+	const dir = risePackage();
+	const course = { id: "c", title: "C", lessons: [{ id: "l", title: "L", type: "blocks", items: [{ type: "multimedia", family: "multimedia", variant: "embed", items: [{ media: { embed: { src: "https://cdn.example/frame?url=https%3A%2F%2Fsite.example%2F100%" } } }] }] }] };
+	writeFileSync(join(dir, "locales/und.js"), `window.__resolveJsonp("course:und", "${Buffer.from(JSON.stringify({ course })).toString("base64")}")`);
+	const embed = extractRise(dir, "").lessons[0]!.pages[0]!.blocks.find((b) => b.kind === "embed");
+	assert.equal(embed?.url, "https://site.example/100%");
+});

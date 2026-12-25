@@ -21,6 +21,7 @@ test("imports an Adapt build: pages become lessons, components become blocks", a
 		{ _id: "c-1", _parentId: "b-1", _component: "graphic", displayTitle: "Wet floors", body: "<p>Mop spills.</p>", _graphic: { large: "course/en/images/pic.png", alt: "Wet floor sign" } },
 		{ _id: "c-2", _parentId: "b-1", _component: "mcq", displayTitle: "Check", body: "<p>Which is PPE?</p>", _selectable: 1, _items: [{ text: "Gloves", _shouldBeSelected: true }, { text: "Coffee", _shouldBeSelected: false }], _feedback: { correct: "Yes", _incorrect: { final: "No" }, _partlyCorrect: { final: "Lorem ipsum" } } },
 		{ _id: "c-4", _parentId: "b-1", _component: "textinput", displayTitle: "Fill", body: "<p>Complete it.</p>", instruction: "Use the technical term", _items: [{ prefix: "Wear", suffix: "on your hands", _answers: ["gloves", "mitts"] }] },
+		{ _id: "c-6", _parentId: "b-1", _component: "external", _source: "https://frame.example/?url=https%3A%2F%2Fsite.example%2F100%" },
 		{ _id: "c-3", _parentId: "b-1", _component: "hidden", _isHidden: true, body: "<p>never shown</p>" },
 	]);
 	const out = join(mkdtempSync(join(tmpdir(), "adapt-out-")), "c");
@@ -30,6 +31,7 @@ test("imports an Adapt build: pages become lessons, components become blocks", a
 	assert.match(prax, /^# Hazards\n\n## Wet floors\n\nMop spills\.\n\n\/assets\/course\/en\/images\/pic\.png\nalt: Wet floor sign$/m, "headings nest under the titled page without skipping levels");
 	assert.match(prax, /^## Which is PPE\?\nas: choice\ncorrect: Yes\nincorrect: No\n\n\(x\) Gloves\n\( \) Coffee$/m);
 	assert.match(prax, /description: Use the technical term\n\nWear \{gloves\|mitts\} on your hands/, "string answer keys and question instructions survive");
+	assert.match(prax, /^https:\/\/site\.example\/100%\nas: embed$/m);
 	assert.doesNotMatch(prax, /never shown|Lorem/);
 });
 

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
+import { percentDecode } from "./html.ts";
 import { find, kids, parseXml, textOf, type XmlElement } from "./xml.ts";
 
 export type ManifestItem = { id: string; title: string; href?: string; depth: number };
@@ -13,7 +14,7 @@ export type Manifest = {
 	masteryScore?: number;
 };
 
-const at = (base: string, href: string) => posix.normalize(posix.join(base, decodeURIComponent(href.split(/[?#]/)[0] ?? "")));
+const at = (base: string, href: string) => posix.normalize(posix.join(base, percentDecode(href.split(/[?#]/)[0] ?? "")));
 
 export function readManifest(root: string): Manifest | undefined {
 	const path = join(root, "imsmanifest.xml");

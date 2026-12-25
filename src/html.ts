@@ -114,11 +114,20 @@ export function text(html: string | undefined): string {
 	return walk(parse(html)).replace(/[\s ]+/g, " ").trim();
 }
 
+export const percentDecode = (value: string) =>
+	value.replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+		try {
+			return decodeURIComponent(run);
+		} catch {
+			return run;
+		}
+	});
+
 export function resolveSrc(ctx: HtmlContext, src: string | undefined): Src | undefined {
 	if (!src || src.startsWith("data:")) return undefined;
 	if (/^https?:\/\//i.test(src)) return src;
 	if (src.startsWith("//")) return `https:${src}`;
-	const clean = decodeURIComponent(src.split(/[?#]/)[0] ?? "");
+	const clean = percentDecode(src.split(/[?#]/)[0] ?? "");
 	const joined = posix.normalize(posix.join(ctx.base, clean));
 	return joined.startsWith("..") ? undefined : joined;
 }
