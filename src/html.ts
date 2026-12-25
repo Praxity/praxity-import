@@ -132,7 +132,7 @@ export function resolveSrc(ctx: HtmlContext, src: string | undefined): Src | und
 	return joined.startsWith("..") ? undefined : joined;
 }
 
-const VIDEO_HOST = /(youtube\.com|youtu\.be|vimeo\.com|loom\.com|wistia\.)/i;
+export const isVideoPage = (url: string) => /^(?:https?:)?(?:\/\/)?(?:[^/?#@]*\.)?(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com|loom\.com|wistia\.(?:com|net))(?=[:/?#]|$)/i.test(url);
 
 export function blocks(html: string | undefined, ctx: HtmlContext): Block[] {
 	if (!html) return [];
@@ -224,7 +224,7 @@ function element(el: Element, ctx: HtmlContext): Block[] {
 				return [];
 			}
 			const url = src.startsWith("//") ? `https:${src}` : src;
-			if (VIDEO_HOST.test(url)) return [{ kind: "video", src: url }];
+			if (isVideoPage(url)) return [{ kind: "video", src: url }];
 			const height = Number(attr(el, "height"));
 			return [{ kind: "embed", url, ...(height > 0 ? { height } : {}) }];
 		}

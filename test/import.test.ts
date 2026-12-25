@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { blocks, inline } from "../src/html.ts";
+import { blocks, inline, isVideoPage } from "../src/html.ts";
 import { importPackage } from "../src/import.ts";
 import { extractRise } from "../src/extract/rise.ts";
 import { lesson } from "../src/prax.ts";
@@ -534,4 +534,14 @@ test("asset names that differ only in case get separate files and matching refer
 	named.push(["IMG/IMAGE.PNG", /logoUrl: \/(\S+)/.exec(readFileSync(join(out, "course.yaml"), "utf8"))![1]!]);
 	assert.equal(new Set(named.map(([, file]) => file!.toLowerCase())).size, 4);
 	for (const [src, file] of named) assert.equal(readFileSync(join(out, file!), "utf8"), bytes.get(src!)!.toString(), src);
+});
+
+test("only addresses on a video site become video blocks", () => {
+	for (const url of ["https://www.youtube.com/embed/abc", "https://www.youtube-nocookie.com/embed/abc", "https://youtu.be/abc", "//player.vimeo.com/video/1", "https://www.loom.com/embed/abc", "https://fast.wistia.net/embed/iframe/abc", "www.youtube.com/watch?v=abc"]) assert.equal(isVideoPage(url), true, url);
+	for (const url of ["https://www.bloomberg.com/news", "https://bloom.com/", "https://notyoutube.com/", "https://youtube.com.example/", "https://example.org/?next=youtube.com", "https://example.org/vimeo.com"]) assert.equal(isVideoPage(url), false, url);
+	const root = risePackage();
+	const course = { id: "c", title: "C", lessons: [{ id: "l", title: "L", type: "blocks", items: ["https://www.bloomberg.com/news", "https://youtu.be/abc"].map((src) => ({ type: "multimedia", family: "multimedia", variant: "embed", items: [{ media: { embed: { src } } }] })) }] };
+	writeFileSync(join(root, "locales/und.js"), `window.__resolveJsonp("course:und", "${Buffer.from(JSON.stringify({ course })).toString("base64")}")`);
+	assert.deepEqual(extractRise(root, "").lessons[0]!.pages[0]!.blocks.flatMap((b) => (b.kind === "heading" ? [] : [b.kind])), ["embed", "video"]);
+	assert.deepEqual(blocks('<iframe src="https://bloom.com/x"></iframe>', { base: "" }), [{ kind: "embed", url: "https://bloom.com/x" }]);
 });

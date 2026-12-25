@@ -1,7 +1,7 @@
 import { insidePackage } from "../input.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { blocks as htmlBlocks, inline, line, neutralize, percentDecode, text } from "../html.ts";
+import { blocks as htmlBlocks, inline, isVideoPage, line, neutralize, percentDecode, text } from "../html.ts";
 import type { Block, Course, Item, Lesson, Loss, Page } from "../model.ts";
 import { walk } from "../write.ts";
 import { extractStoryline } from "./storyline.ts";
@@ -77,7 +77,7 @@ export function extractRise(root: string, dir: string): Course {
 			const wrapped = /[?&]url=([^&]+)/.exec(url)?.[1];
 			const src = wrapped ? percentDecode(wrapped) : url;
 			const title = str(embed.title);
-			return /youtube|youtu\.be|vimeo|loom|wistia/i.test(src) ? [{ kind: "video", src, ...(title ? { title } : {}), ...(cap ? { caption: cap } : {}) }] : [{ kind: "embed", url: src }];
+			return isVideoPage(src) ? [{ kind: "video", src, ...(title ? { title } : {}), ...(cap ? { caption: cap } : {}) }] : [{ kind: "embed", url: src }];
 		}
 		const image = obj(m.image);
 		if (Object.keys(image).length) {
