@@ -621,3 +621,13 @@ test("Captivate reads fixed rows left to right within 10px of an anchored centre
 	assert.deepEqual(extractCaptivate(root), course);
 	assert.deepEqual(course.sourceText.slice(1), captions.map(({ name }) => name), "the independent inventory retains source order");
 });
+
+test("Captivate reports an object whose recorded text cannot be read", () => {
+	const course = extractCaptivate(questionPackage({ qtp: "MCQ", ao: [] }, {
+		Bad: { type: 1250, mdi: "Badc", tag: "slide-item-text", text: '{"blocks":[{"text":"Lost words"' },
+		Badc: { b: [10, 20, 300, 60], uid: 11, visible: 1 },
+		Empty: { type: 1250, mdi: "Emptyc", tag: "slide-item-text", text: "" },
+		Emptyc: { b: [10, 80, 300, 120], uid: 12, visible: 1 },
+	}));
+	assert.deepEqual(course.losses.filter((l) => l.source === "captivate:text"), [{ at: "Bad", source: "captivate:text", effect: "dropped", detail: "the object's recorded text could not be read" }]);
+});

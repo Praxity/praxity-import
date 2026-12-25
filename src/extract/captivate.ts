@@ -151,14 +151,8 @@ function captivateTheme(data: J, slides: J[], losses: Loss[]): Theme | undefined
 }
 
 type Draft = { type: string; text: string; bold: boolean[]; italic: boolean[] };
-function draft(json: unknown): Draft[] {
-	let editor: J = {};
-	try {
-		editor = obj(JSON.parse(str(json)));
-	} catch {
-		return [];
-	}
-	return arr(editor.blocks).map((b) => {
+function draft(editor: unknown): Draft[] {
+	return arr(obj(editor).blocks).map((b) => {
 		const o = obj(b);
 		const t = str(o.text);
 		const bold = Array<boolean>(t.length).fill(false);
@@ -241,10 +235,17 @@ export function extractCaptivate(root: string): Course {
 		}
 	};
 
+	const unreadable = new Set<string>();
 	const draftOf = (x: Item): Draft[] => {
-		if (typeof x.it.text === "string") return draft(x.it.text);
-		const normal = obj(obj(parseJson(x.it.widgetProps)).normal);
-		return normal.editorState ? draft(JSON.stringify(normal.editorState)) : [];
+		if (typeof x.it.text === "string") {
+			const editor = parseJson(x.it.text);
+			if (editor === undefined && x.it.text.trim() && !unreadable.has(x.name)) {
+				unreadable.add(x.name);
+				losses.push({ at: x.name, source: "captivate:text", effect: "dropped", detail: "the object's recorded text could not be read" });
+			}
+			return draft(editor);
+		}
+		return draft(obj(obj(parseJson(x.it.widgetProps)).normal).editorState);
 	};
 	const plain = (x: Item): string => {
 		const d = draftOf(x);

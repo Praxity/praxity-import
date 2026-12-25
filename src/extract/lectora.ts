@@ -37,6 +37,7 @@ type PageSrc = {
 	groups: Map<string, string[]>;
 	events: Map<string, Event[]>;
 	changed: string[];
+	unreadable: string[];
 	variables: string[];
 	css: string;
 	font: J;
@@ -157,6 +158,7 @@ function readPage(root: string, file: string, device: string): PageSrc {
 		return "";
 	});
 	const objects = new Map<string, Obj>();
+	const unreadable: string[] = [];
 	const events = new Map<string, Event[]>();
 	let idx = Number.POSITIVE_INFINITY;
 	let font: J = {};
@@ -167,6 +169,7 @@ function readPage(root: string, file: string, device: string): PageSrc {
 		try {
 			o = obj(parseLiteral(src, (m.index ?? 0) + m[0].length - 1));
 		} catch {
+			unreadable.push(name);
 			continue;
 		}
 		if (name === "rcdObj") {
@@ -234,7 +237,7 @@ function readPage(root: string, file: string, device: string): PageSrc {
 	};
 	for (const actions of functions.values()) inventoryActions(actions);
 	for (const list of events.values()) for (const event of list) inventoryActions(event.actions);
-	return { file, id, title, idx, nextChapter, order, objects, questions, functions, groups, events, changed, variables, css: css.join("\n"), font, background, backgroundImage, pageStyle };
+	return { file, id, title, idx, nextChapter, order, objects, questions, functions, groups, events, changed, unreadable, variables, css: css.join("\n"), font, background, backgroundImage, pageStyle };
 }
 
 function colour(value: string | undefined): string | undefined {
@@ -886,6 +889,7 @@ export function extractLectora(root: string): Course {
 		if (buttons.size) losses.push({ at, source: "lectora:action", effect: "dropped", detail: `${buttons.size} button${buttons.size > 1 ? "s" : ""} with actions (${[...buttons].join(", ").slice(0, 200)}): actions, states and variables are not imported` });
 		if (p.changed.some((value) => !retainedChanges.has(value))) count("text change by action");
 		if (counts.size) losses.push({ at, source: "lectora:interaction", effect: "dropped", detail: `${[...counts].map(([k, n]) => `${n} ${n > 1 ? k.replace(/\b(button|object|field|change)\b/, "$1s") : k}`).join(", ")}: not imported` });
+		if (p.unreadable.length) losses.push({ at, source: "lectora:object", effect: "dropped", detail: `recorded data could not be read, so this content is missing: ${p.unreadable.join(", ")}` });
 		if (p.variables.length) losses.push({ at, source: "lectora:variable", effect: "dropped", detail: `text shows the runtime value of ${p.variables.join(", ")}; imported without it` });
 		if (hidden.length) losses.push({ at, source: "lectora:hidden", effect: "approximated", detail: hidden.length > 1 ? `${hidden.length} blocks hidden until an action shows them are imported after the visible content` : "1 block hidden until an action shows it is imported after the visible content" });
 		if (reveals) losses.push({ at, source: "lectora:hidden", effect: "approximated", detail: `${reveals.items.length} button reveals became an accordion; button styling, states and animations are not retained.` });
