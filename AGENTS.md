@@ -41,8 +41,8 @@ publication status and the staging and review steps to follow.
   `Function`). Parse it with `src/jslit.ts`. When a file path comes from
   package data or a directory listing, open the file through `insidePackage`
   (src/input.ts), which refuses `..`, absolute paths and symlinks out of the
-  package. `src/input.ts` is copied from Praxity Check; port security fixes
-  both ways.
+  package. `src/input.ts` is copied from Praxity Check's `src/archives.ts`;
+  port security fixes both ways.
 - **The writer owns escaping.** Extractors pass plain text (`neutralize` in
   `src/html.ts` for inline runs) and structured blanks. `src/prax.ts` applies
   Studio's backslash escapes per field. Inline fields decode them; literal
