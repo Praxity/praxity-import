@@ -29,6 +29,10 @@ turn a malformed course into a filesystem write outside the intended folder.
   destination, renames the previous output aside, renames the new one into
   place and only then deletes the old one. If a rename fails, it puts the
   previous output back, keeps the finished import and names its folder.
+- In `src/input.ts`, `caseKeeper` stores archive names that differ only in case
+  under an alias when the disk ignores case, as macOS and Windows do by
+  default. `insidePackage` finds the alias. In `src/write.ts`, `assetName`
+  compares names without case on every system, so output stays the same.
 - In `src/jslit.ts`, `parseLiteral` reads data without executing package code.
   It accepts literal objects, arrays, strings and their concatenation, numeric
   and boolean values, null, undefined, NaN and Infinity. Unsupported expressions

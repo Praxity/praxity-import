@@ -519,3 +519,19 @@ test("Rise embeds keep an address with a percent sign that is not an escape", ()
 	const embed = extractRise(dir, "").lessons[0]!.pages[0]!.blocks.find((b) => b.kind === "embed");
 	assert.equal(embed?.url, "https://site.example/100%");
 });
+
+test("asset names that differ only in case get separate files and matching references", async () => {
+	const bytes = new Map([["img/Image.png", Buffer.from("upper")], ["img/image.png", Buffer.from("lower")], ["Img/image-2.png", Buffer.from("folder")], ["IMG/IMAGE.PNG", Buffer.from("logo")]]);
+	const course = {
+		tool: "test", sourceId: "s", title: "T", losses: [], sourceText: [], embedded: bytes, theme: { logo: "IMG/IMAGE.PNG" },
+		lessons: [{ sourceId: "l", title: "L", pages: [{ blocks: ["img/Image.png", "img/image.png", "Img/image-2.png"].map((src) => ({ kind: "image" as const, src, alt: `${src} picture` })) }] }],
+	};
+	const { writeProject } = await import("../src/write.ts");
+	const out = join(tmp(), "course");
+	await writeProject(course, tmp(), out);
+	const prax = readFileSync(join(out, "01-l.prax"), "utf8");
+	const named = [...prax.matchAll(/^\/(assets\/\S+)\nalt: (\S+) picture$/gm)].map((m) => [m[2]!, m[1]!]);
+	named.push(["IMG/IMAGE.PNG", /logoUrl: \/(\S+)/.exec(readFileSync(join(out, "course.yaml"), "utf8"))![1]!]);
+	assert.equal(new Set(named.map(([, file]) => file!.toLowerCase())).size, 4);
+	for (const [src, file] of named) assert.equal(readFileSync(join(out, file!), "utf8"), bytes.get(src!)!.toString(), src);
+});
