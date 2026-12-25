@@ -25,7 +25,9 @@ praxity-import <package.zip|unzipped-dir> --output <new-course-dir> --verify
 
 - `--output` must be new or empty. `--force` replaces a folder that holds a
   previous import (it must contain `import-report.json`); it never replaces
-  anything else.
+  anything else. If the import is stopped halfway, the old course is still
+  in place or in `<output>.previous-…`, and a finished new one is in
+  `<output>.importing-…`.
 - `--convert-media` converts HLS video (`.m3u8` playlists with `.ts`
   segments, as Storyline publishes streamed video) to MP4 with ffmpeg, which
   must be on PATH. It takes the highest-bandwidth variant and its default
