@@ -545,3 +545,15 @@ test("only addresses on a video site become video blocks", () => {
 	assert.deepEqual(extractRise(root, "").lessons[0]!.pages[0]!.blocks.flatMap((b) => (b.kind === "heading" ? [] : [b.kind])), ["embed", "video"]);
 	assert.deepEqual(blocks('<iframe src="https://bloom.com/x"></iframe>', { base: "" }), [{ kind: "embed", url: "https://bloom.com/x" }]);
 });
+
+test("titles and headings keep the source's # and | characters", async () => {
+	assert.equal(praxOf([{ kind: "heading", level: 2, text: "#1 rule" }, { kind: "choice", prompt: "#2 | Topic: pick", multiple: false, options: [{ text: "A", correct: true }] }]), "## #1 rule\n\n### #2 \\| Topic: pick\nas: choice\n\n(x) A");
+	const page = (title: string) => ({ title, blocks: [{ kind: "paragraph" as const, text: "Text" }] });
+	const out = lesson({ sourceId: "l", title: "L", pages: [page("Part 1 | Topic: gloves"), page("Part 2 | Topic: boots")] }, "lesson-x", undefined, new Map());
+	assert.match(out, /^ {2}title: "Part 1 \| Topic: gloves"$/m);
+	assert.match(out, /^--- Part 2 \| Topic: boots$/m);
+	const { writeProject } = await import("../src/write.ts");
+	const project = join(tmp(), "course");
+	await writeProject({ tool: "test", sourceId: "s", title: "T", description: "Safety | Level: basic", losses: [], sourceText: [], lessons: [{ sourceId: "l", title: "L", pages: [page("P")] }] }, tmp(), project);
+	assert.match(readFileSync(join(project, "course.yaml"), "utf8"), /^description: "Safety \| Level: basic"$/m);
+});
